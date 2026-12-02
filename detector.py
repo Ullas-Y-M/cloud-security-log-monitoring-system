@@ -3,32 +3,39 @@ from datetime import datetime, timedelta, timezone
 
 def parse_time(value):
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
+
     return parsed.astimezone(timezone.utc)
 
 
 def detect_alerts(event, recent_events):
     alerts = []
 
+    # Rule 1: repeated failed login attempts
     if event.get("event_type") == "login_failed":
         try:
             event_time = parse_time(event["timestamp"])
         except (KeyError, TypeError, ValueError):
             event_time = datetime.now(timezone.utc)
 
-        cutoff = event_time - timedelta(minutes=5)
+        cutoff_time = event_time - timedelta(minutes=5)
         matching_failures = 0
 
-        for previous in recent_events:
-            if previous.get("event_type") != "login_failed":
+        for previous_event in recent_events:
+            if previous_event.get("event_type") != "login_failed":
                 continue
-            if previous.get("source_ip") != event.get("source_ip"):
+
+            if previous_event.get("source_ip") != event.get("source_ip"):
                 continue
 
             try:
-                if parse_time(previous["timestamp"]) >= cutoff:
+                previous_time = parse_time(previous_event["timestamp"])
+
+                if previous_time >= cutoff_time:
                     matching_failures += 1
+
             except (KeyError, TypeError, ValueError):
                 continue
 
@@ -37,27 +44,33 @@ def detect_alerts(event, recent_events):
                 "severity": "high",
                 "title": "Repeated failed sign-ins",
                 "description": (
-                    f"At least {matching_failures + 1} failed sign-ins from "
-                    f"{event.get('source_ip') or 'an unknown IP'} within five minutes."
+                    f"At least {matching_failures + 1} failed sign-ins "
+                    f"from {event.get('source_ip', 'unknown IP')} "
+                    "within five minutes."
                 ),
             })
 
+    # Rule 2: unknown region
     if event.get("region", "").lower() == "unknown":
         alerts.append({
             "severity": "medium",
             "title": "Sign-in from an unusual location",
             "description": (
-                f"Account {event.get('user') or 'unknown'} signed in "
-                "from an unrecognized region."
+                f"Account {event.get('user', 'unknown')} "
+                "signed in from an unrecognized region."
             ),
         })
 
-    if event.get("user", "").lower() in {"root", "administrator", "admin"}:
+    # Rule 3: privileged account activity
+    privileged_users = {"root", "admin", "administrator"}
+
+    if event.get("user", "").lower() in privileged_users:
         alerts.append({
             "severity": "high",
             "title": "Privileged account activity",
             "description": (
-                f"Privileged account {event['user']} generated a security event."
+                f"Privileged account {event['user']} "
+                "generated a security event."
             ),
         })
 
