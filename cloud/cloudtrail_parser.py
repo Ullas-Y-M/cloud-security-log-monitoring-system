@@ -1,3 +1,4 @@
+import gzip
 import json
 
 
@@ -61,7 +62,18 @@ def normalize_cloudtrail_event(cloudtrail_event):
 
 
 def read_cloudtrail_file(file_path):
-    with file_path.open("r", encoding="utf-8") as file:
+    if file_path.name.endswith(".json.gz"):
+        open_function = gzip.open
+        open_mode = "rt"
+    else:
+        open_function = open
+        open_mode = "r"
+
+    with open_function(
+        file_path,
+        open_mode,
+        encoding="utf-8",
+    ) as file:
         document = json.load(file)
 
     return document.get("Records", [])
@@ -69,6 +81,7 @@ def read_cloudtrail_file(file_path):
 
 def parse_cloudtrail_file(file_path):
     records = read_cloudtrail_file(file_path)
+
     return [
         normalize_cloudtrail_event(record)
         for record in records
