@@ -7,3 +7,4 @@ instance/
 .aws/
 .pytest_cache/
 .vscode/
+data/cloudtrail/.processed_files.json
