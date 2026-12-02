@@ -8,3 +8,4 @@ instance/
 .pytest_cache/
 .vscode/
 data/cloudtrail/.processed_files.json
+data/cloudtrail/.processed_files.json

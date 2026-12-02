@@ -1,6 +1,13 @@
 from datetime import datetime, timedelta, timezone
 
 
+PRIVILEGED_USERS = {
+    "root",
+    "admin",
+    "administrator",
+}
+
+
 def parse_time(value):
     parsed = datetime.fromisoformat(
         value.replace("Z", "+00:00")
@@ -12,17 +19,17 @@ def parse_time(value):
     return parsed.astimezone(timezone.utc)
 
 
-def detect_repeated_failures(event, recent_events):
+def repeated_failed_login_alert(event, recent_events):
     if event.get("event_type") != "login_failed":
         return []
 
     try:
         event_time = parse_time(event["timestamp"])
     except (KeyError, TypeError, ValueError):
-        event_time = datetime.now(timezone.utc)
+        return []
 
     cutoff_time = event_time - timedelta(minutes=5)
-    matching_failures = 0
+    failure_count = 0
 
     for previous_event in recent_events:
         if previous_event.get("event_type") != "login_failed":
@@ -33,28 +40,28 @@ def detect_repeated_failures(event, recent_events):
 
         try:
             previous_time = parse_time(previous_event["timestamp"])
-
-            if previous_time >= cutoff_time:
-                matching_failures += 1
-
         except (KeyError, TypeError, ValueError):
             continue
 
-    if matching_failures + 1 >= 5:
-        return [{
-            "severity": "high",
-            "title": "Repeated failed sign-ins",
-            "description": (
-                f"At least {matching_failures + 1} failed sign-ins "
-                f"from {event.get('source_ip', 'unknown IP')} "
-                "within five minutes."
-            ),
-        }]
+        if previous_time >= cutoff_time:
+            failure_count += 1
 
-    return []
+    total_failures = failure_count + 1
+
+    if total_failures < 5:
+        return []
+
+    return [{
+        "severity": "high",
+        "title": "Repeated failed sign-ins",
+        "description": (
+            f"{total_failures} failed sign-ins were detected from "
+            f"{event.get('source_ip', 'unknown IP')} within five minutes."
+        ),
+    }]
 
 
-def detect_location_alert(event):
+def unusual_region_alert(event):
     if event.get("region", "").lower() != "unknown":
         return []
 
@@ -62,22 +69,16 @@ def detect_location_alert(event):
         "severity": "medium",
         "title": "Sign-in from an unusual location",
         "description": (
-            f"Account {event.get('user', 'unknown')} "
-            "generated an event from an unrecognized region."
+            f"User {event.get('user', 'unknown')} generated an event "
+            "from an unrecognized region."
         ),
     }]
 
 
-def detect_privileged_activity(event):
-    privileged_users = {
-        "root",
-        "admin",
-        "administrator",
-    }
+def privileged_account_alert(event):
+    user = event.get("user", "").lower()
 
-    current_user = event.get("user", "").lower()
-
-    if current_user not in privileged_users:
+    if user not in PRIVILEGED_USERS:
         return []
 
     return [{
@@ -90,7 +91,7 @@ def detect_privileged_activity(event):
     }]
 
 
-def detect_cloudtrail_disabled(event):
+def cloudtrail_disabled_alert(event):
     if event.get("event_type") != "cloudtrail_logging_disabled":
         return []
 
@@ -98,13 +99,12 @@ def detect_cloudtrail_disabled(event):
         "severity": "critical",
         "title": "CloudTrail logging disabled",
         "description": (
-            "CloudTrail logging was stopped or a trail was deleted. "
-            "Future audit events may not be recorded."
+            "CloudTrail logging was stopped or a trail was deleted."
         ),
     }]
 
 
-def detect_identity_change(event):
+def identity_change_alert(event):
     if event.get("event_type") != "identity_change":
         return []
 
@@ -117,7 +117,7 @@ def detect_identity_change(event):
     }]
 
 
-def detect_resource_access_change(event):
+def resource_access_alert(event):
     if event.get("event_type") != "resource_access_change":
         return []
 
@@ -125,8 +125,7 @@ def detect_resource_access_change(event):
         "severity": "high",
         "title": "Cloud resource access changed",
         "description": (
-            "A cloud resource access policy or access control list "
-            "was modified."
+            "A cloud resource policy or access control list was modified."
         ),
     }]
 
@@ -135,27 +134,27 @@ def detect_alerts(event, recent_events):
     alerts = []
 
     alerts.extend(
-        detect_repeated_failures(event, recent_events)
+        repeated_failed_login_alert(event, recent_events)
     )
 
     alerts.extend(
-        detect_location_alert(event)
+        unusual_region_alert(event)
     )
 
     alerts.extend(
-        detect_privileged_activity(event)
+        privileged_account_alert(event)
     )
 
     alerts.extend(
-        detect_cloudtrail_disabled(event)
+        cloudtrail_disabled_alert(event)
     )
 
     alerts.extend(
-        detect_identity_change(event)
+        identity_change_alert(event)
     )
 
     alerts.extend(
-        detect_resource_access_change(event)
+        resource_access_alert(event)
     )
 
     return alerts

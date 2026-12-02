@@ -25,9 +25,10 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 20px;
         }
 
-        header h1 {
+        h1 {
             margin: 0;
             font-size: 26px;
         }
@@ -64,12 +65,16 @@
             margin-bottom: 25px;
         }
 
-        .card {
+        .card,
+        section {
             background: white;
-            padding: 22px;
-            border-radius: 12px;
             border: 1px solid #e2e8f0;
+            border-radius: 12px;
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        }
+
+        .card {
+            padding: 22px;
         }
 
         .card span {
@@ -81,14 +86,10 @@
             display: block;
             margin-top: 8px;
             font-size: 32px;
-            color: #0f172a;
         }
 
         section {
-            background: white;
             margin-bottom: 25px;
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
             overflow: hidden;
         }
 
@@ -105,7 +106,7 @@
 
         table {
             width: 100%;
-            min-width: 750px;
+            min-width: 800px;
             border-collapse: collapse;
             text-align: left;
         }
@@ -132,6 +133,11 @@
             font-weight: bold;
         }
 
+        .critical {
+            background: #7f1d1d;
+            color: white;
+        }
+
         .high {
             background: #fee2e2;
             color: #991b1b;
@@ -155,14 +161,12 @@
         #status {
             margin-left: 12px;
             color: #cbd5e1;
-            font-size: 14px;
         }
 
         @media (max-width: 700px) {
             header {
                 align-items: flex-start;
                 flex-direction: column;
-                gap: 18px;
             }
 
             .cards {
@@ -176,7 +180,7 @@
     <header>
         <div>
             <h1>Cloud Security Monitoring System</h1>
-            <p>Phase 1: Local Security Monitoring Dashboard</p>
+            <p>CloudTrail security event monitoring dashboard</p>
         </div>
 
         <div>
@@ -201,13 +205,13 @@
             </div>
 
             <div class="card">
-                <span>High-Severity Alerts</span>
+                <span>High/Critical Alerts</span>
                 <strong>{{ statistics.high_alerts }}</strong>
             </div>
         </div>
 
         <section>
-            <h2>Recent Security Alerts</h2>
+            <h2>Security Alerts</h2>
 
             {% if alerts %}
             <div class="table-container">
@@ -230,7 +234,6 @@
                                     {{ alert.severity }}
                                 </span>
                             </td>
-
                             <td>{{ alert.title }}</td>
                             <td>{{ alert.description }}</td>
                             <td>{{ alert.event_id }}</td>
@@ -241,14 +244,12 @@
                 </table>
             </div>
             {% else %}
-            <p class="empty">
-                No alerts have been generated yet.
-            </p>
+            <p class="empty">No security alerts found.</p>
             {% endif %}
         </section>
 
         <section>
-            <h2>Recent Security Events</h2>
+            <h2>Security Events</h2>
 
             {% if events %}
             <div class="table-container">
@@ -279,42 +280,45 @@
                 </table>
             </div>
             {% else %}
-            <p class="empty">
-                No events have been recorded yet.
-            </p>
+            <p class="empty">No security events found.</p>
             {% endif %}
         </section>
     </main>
 
     <script>
-        const loadButton = document.getElementById("load-demo");
-        const statusText = document.getElementById("status");
+        document.getElementById("load-demo").addEventListener(
+            "click",
+            async function () {
+                const status = document.getElementById("status");
 
-        loadButton.addEventListener("click", async () => {
-            statusText.textContent = "Loading...";
+                status.textContent = "Loading...";
 
-            try {
-                const response = await fetch("/api/demo-data", {
-                    method: "POST"
-                });
+                try {
+                    const response = await fetch(
+                        "/api/demo-data",
+                        { method: "POST" }
+                    );
 
-                if (!response.ok) {
-                    throw new Error("Unable to load sample events");
+                    if (!response.ok) {
+                        throw new Error(
+                            "Unable to load sample events"
+                        );
+                    }
+
+                    const result = await response.json();
+
+                    status.textContent =
+                        `${result.inserted} events loaded`;
+
+                    setTimeout(
+                        () => window.location.reload(),
+                        700
+                    );
+                } catch (error) {
+                    status.textContent = error.message;
                 }
-
-                const result = await response.json();
-
-                statusText.textContent =
-                    `${result.inserted} events loaded`;
-
-                setTimeout(() => {
-                    window.location.reload();
-                }, 700);
-
-            } catch (error) {
-                statusText.textContent = error.message;
             }
-        });
+        );
     </script>
 </body>
 </html>
