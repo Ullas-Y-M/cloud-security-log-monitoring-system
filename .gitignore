@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+instance/
+*.db
+.env
+.aws/
+.pytest_cache/
+.vscode/
