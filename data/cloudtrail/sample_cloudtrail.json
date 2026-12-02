@@ -1,0 +1,49 @@
+{
+  "Records": [
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-03T12:00:00Z",
+      "eventSource": "signin.amazonaws.com",
+      "eventName": "ConsoleLogin",
+      "awsRegion": "ap-south-1",
+      "sourceIPAddress": "203.0.113.25",
+      "userIdentity": {
+        "type": "IAMUser",
+        "userName": "student"
+      },
+      "responseElements": {
+        "ConsoleLogin": "Failure"
+      },
+      "additionalEventData": {
+        "LoginTo": "https://console.aws.amazon.com"
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-03T12:05:00Z",
+      "eventSource": "iam.amazonaws.com",
+      "eventName": "CreateAccessKey",
+      "awsRegion": "ap-south-1",
+      "sourceIPAddress": "198.51.100.20",
+      "userIdentity": {
+        "type": "Root",
+        "userName": "root"
+      },
+      "requestParameters": {
+        "userName": "student"
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-03T12:10:00Z",
+      "eventSource": "cloudtrail.amazonaws.com",
+      "eventName": "StopLogging",
+      "awsRegion": "ap-south-1",
+      "sourceIPAddress": "192.0.2.10",
+      "userIdentity": {
+        "type": "IAMUser",
+        "userName": "administrator"
+      }
+    }
+  ]
+}
