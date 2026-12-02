@@ -20,20 +20,36 @@ def load_processed_files():
 
 def save_processed_files(processed_files):
     with STATE_FILE.open("w", encoding="utf-8") as file:
-        json.dump(sorted(processed_files), file, indent=2)
+        json.dump(
+            sorted(processed_files),
+            file,
+            indent=2,
+        )
+
+
+def find_cloudtrail_files():
+    files = list(CLOUDTRAIL_FOLDER.glob("*.json"))
+    files.extend(CLOUDTRAIL_FOLDER.glob("*.json.gz"))
+
+    return sorted(
+        file_path
+        for file_path in files
+        if file_path.name != STATE_FILE.name
+    )
 
 
 def ingest_cloudtrail_files():
     processed_files = load_processed_files()
+
     total_events = 0
     total_alerts = 0
     processed_count = 0
 
-    cloudtrail_files = sorted(
-    file_path
-    for file_path in CLOUDTRAIL_FOLDER.glob("*.json")
-    if file_path.name != STATE_FILE.name
-   )
+    cloudtrail_files = find_cloudtrail_files()
+
+    if not cloudtrail_files:
+        print("No CloudTrail files found.")
+        return
 
     for file_path in cloudtrail_files:
         file_name = file_path.name
@@ -44,15 +60,28 @@ def ingest_cloudtrail_files():
 
         print(f"Processing: {file_name}")
 
-        normalized_events = parse_cloudtrail_file(file_path)
+        try:
+            normalized_events = parse_cloudtrail_file(file_path)
 
-        for event in normalized_events:
-            _, alerts = save_event(event)
-            total_events += 1
-            total_alerts += len(alerts)
+            file_alerts = 0
 
-        processed_files.add(file_name)
-        processed_count += 1
+            for event in normalized_events:
+                _, alerts = save_event(event)
+                file_alerts += len(alerts)
+
+            total_events += len(normalized_events)
+            total_alerts += file_alerts
+
+            processed_files.add(file_name)
+            processed_count += 1
+
+            print(
+                f"Imported {len(normalized_events)} events "
+                f"and generated {file_alerts} alerts."
+            )
+
+        except Exception as error:
+            print(f"Failed to process {file_name}: {error}")
 
     save_processed_files(processed_files)
 
